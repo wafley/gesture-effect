@@ -1,0 +1,17 @@
+[project]
+name = "gesture-effect"
+version = "0.1.0"
+description = "Webcam hand gestures that trigger on-screen effects"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "mediapipe==1.4.0",
+    "numpy",
+    # OpenCV 5 macOS wheels need macOS 15; stay on 4.x for older Macs.
+    "opencv-contrib-python>=4.10,<5",
+]
+
+[dependency-groups]
+build = ["pyinstaller"]
+
+[tool.uv]
+package = false

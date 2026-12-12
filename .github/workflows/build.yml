@@ -1,0 +1,74 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04 # oldest glibc available, so the binary runs on more distros
+            name: linux-x64
+          - os: windows-latest
+            name: windows-x64
+          - os: macos-14
+            name: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: latest-known
+          require-checksums: true
+          python-version: "3.12"
+      - run: uv sync --locked --group build
+      - run: uv run python -m unittest discover tests
+      - run: uv run pyinstaller --noconfirm gesture_effects.spec
+
+      - name: Selftest and pack (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y libegl1 libgl1
+          ./dist/GestureEffects/GestureEffects --selftest
+          tar -C dist -czf GestureEffects-${{ matrix.name }}.tar.gz GestureEffects
+      - name: Selftest and pack (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          ./dist/GestureEffects.app/Contents/MacOS/GestureEffects --selftest
+          ditto -c -k --keepParent dist/GestureEffects.app GestureEffects-${{ matrix.name }}.zip
+      - name: Selftest and pack (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          # A windowed exe does not block the shell, so wait for its exit code.
+          $test = Start-Process dist/GestureEffects/GestureEffects.exe --selftest -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "selftest failed with exit code $($test.ExitCode)" }
+          Compress-Archive dist/GestureEffects GestureEffects-${{ matrix.name }}.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: GestureEffects-*
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      - run: gh release create "$GITHUB_REF_NAME" GestureEffects-* --repo "$GITHUB_REPOSITORY" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
