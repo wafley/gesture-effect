@@ -28,6 +28,9 @@ The apps are not code-signed, so your system warns you the first time:
 - **macOS:** open the app once, then go to *System Settings > Privacy & Security* and choose
   *Open Anyway*. Allow camera access when asked, then open the app again.
 
+On Linux, the app needs the system's OpenGL ES libraries. If it does not start on Debian or
+Ubuntu, run `sudo apt install libegl1 libgles2`.
+
 Intel Macs are not supported.
 
 ## Another camera
